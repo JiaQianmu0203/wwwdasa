@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>留言板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{max-width:700px;margin:40px auto;padding:0 20px;background:#f5f7fa}
+
+.tab-box{display:flex;gap:10px;margin-bottom:20px}
+.tab{flex:1;padding:14px;border:none;border-radius:10px;background:#fff;font-size:16px;cursor:pointer}
+.tab.active{background:#409eff;color:#fff}
+
+.page{display:none;background:#fff;padding:25px;border-radius:12px;box-shadow:0 2px 15px rgba(0,0,0,0.08)}
+.page.active{display:block}
+
+input,textarea{width:100%;padding:14px;margin:10px 0;border:1px solid #e0e0e0;border-radius:8px;font-size:16px}
+button{width:100%;padding:15px;background:#409eff;color:#fff;border:none;border-radius:8px;font-size:17px;cursor:pointer}
+
+.file-box{border:1px solid #e0e0e0;padding:12px;border-radius:8px;margin:10px 0}
+
+.clear-btn{background:#ff4d4f;margin-top:10px}
+.clear-btn:hover{background:#e63946}
+
+.item{padding:18px;border-bottom:1px solid #f0f0f0}
+.name{font-weight:bold;color:#409eff;margin-bottom:6px}
+.content{line-height:1.6;color:#333;margin:6px 0}
+.time{font-size:12px;color:#999}
+.item img{max-width:100%;max-height:300px;border-radius:8px;margin-top:8px}
+
+/* 登录弹窗 */
+.mask{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);display:none;justify-content:center;align-items:center}
+.login-box{background:#fff;padding:30px;border-radius:12px;width:90%;max-width:400px}
+.login-box h3{margin-bottom:20px;text-align:center}
+.close{text-align:right;margin-bottom:10px}
+.close span{cursor:pointer;color:#666}
+</style>
+</head>
+<body>
+
+<div class="tab-box">
+  <button class="tab active" onclick="switchTab('send')">发布留言</button>
+  <button class="tab" onclick="switchTab('view')">查看留言</button>
+</div>
+
+<div class="page active" id="send-page">
+  <h2 style="text-align:center;margin-bottom:20px">📝 发布留言</h2>
+  <input type="text" id="name" placeholder="输入你的名字（不填则匿名）">
+  <textarea id="content" rows="4" placeholder="写下你的留言"></textarea>
+  
+  <div class="file-box">
+    <input type="file" id="file" accept="image/*">
+  </div>
+
+  <button onclick="send()">提交留言</button>
+</div>
+
+<div class="page" id="view-page">
+  <h2 style="text-align:center;margin-bottom:20px">💬 所有留言</h2>
+  <div id="list"></div>
+  <button class="clear-btn" onclick="showLogin()">清空所有留言与图片</button>
+</div>
+
+<!-- 登录弹窗 -->
+<div class="mask" id="mask">
+  <div class="login-box">
+    <div class="close"><span onclick="closeLogin()">×</span></div>
+    <h3>管理员登录</h3>
+    <input type="text" id="account" placeholder="请输入账号">
+    <input type="password" id="pwd" placeholder="请输入密码">
+    <button onclick="checkLogin()">确认登录并清空</button>
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  event.target.classList.add('active')
+  document.getElementById(tab + '-page').classList.add('active')
+}
+
+function render() {
+  let list = JSON.parse(localStorage.getItem("msgs") || "[]")
+  let html = ""
+  list.forEach(item => {
+    let img = item.file ? `<img src="${item.file}">` : ""
+    html += `
+    <div class="item">
+      <div class="name">${item.name}</div>
+      <div class="content">${item.content}</div>
+      ${img}
+      <div class="time">${item.time}</div>
+    </div>`
+  })
+  document.getElementById("list").innerHTML = html || "<p>暂无留言</p>"
+}
+
+function send() {
+  let name = document.getElementById("name").value.trim()
+  let content = document.getElementById("content").value.trim()
+  let file = document.getElementById("file").files[0]
+  if (!content && !file) return
+  name = name || "匿名用户"
+
+  let msg = { name, content, time: new Date().toLocaleString(), file: null }
+
+  if (file) {
+    let reader = new FileReader()
+    reader.onload = e => { msg.file = e.target.result; saveMsg(msg) }
+    reader.readAsDataURL(file)
+  } else {
+    saveMsg(msg)
+  }
+}
+
+function saveMsg(msg) {
+  let msgs = JSON.parse(localStorage.getItem("msgs") || "[]")
+  msgs.unshift(msg)
+  localStorage.setItem("msgs", JSON.stringify(msgs))
+  document.getElementById("name").value = ""
+  document.getElementById("content").value = ""
+  document.getElementById("file").value = ""
+  render()
+}
+
+// 登录弹窗控制
+function showLogin() {
+  document.getElementById("mask").style.display = "flex"
+}
+function closeLogin() {
+  document.getElementById("mask").style.display = "none"
+}
+
+// 验证登录
+function checkLogin() {
+  let account = document.getElementById("account").value.trim()
+  let pwd = document.getElementById("pwd").value.trim()
+
+  // 你指定的账号密码
+  let rightAccount = "liaod55955@163.com"
+  let rightPwd = "Li070203@"
+
+  if (account === rightAccount && pwd === rightPwd) {
+    localStorage.removeItem("msgs")
+    render()
+    closeLogin()
+  }
+}
+
+// 1小时自动清空
+setInterval(() => {
+  localStorage.removeItem("msgs")
+  render()
+}, 3600000)
+
+window.onload = render
+</script>
+</body>
+</html>
